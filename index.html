@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#101820" />
+  <title>Kitchen Ticket Intelligence</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Kitchen Ticket Intelligence</h1>
+      <p>Scan, review, and analyze bar kitchen tickets</p>
+    </div>
+    <button id="exportBtn" class="secondary">Export CSV</button>
+  </header>
+
+  <nav class="tabs" aria-label="Main navigation">
+    <button class="tab active" data-view="scan">Scan Ticket</button>
+    <button class="tab" data-view="dashboard">Dashboard</button>
+    <button class="tab" data-view="tickets">Tickets</button>
+    <button class="tab" data-view="menu">Menu Setup</button>
+  </nav>
+
+  <main>
+    <section id="scan" class="view active">
+      <div class="section-head">
+        <div>
+          <h2>Scan Tickets</h2>
+          <p>Capture one ticket or choose several images for batch processing.</p>
+        </div>
+        <span id="batchStatus" class="pill">0 queued</span>
+      </div>
+
+      <div class="scan-actions card">
+        <label class="action-card primary-action">
+          <strong>Take Photo</strong>
+          <span>Open the device camera</span>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+        </label>
+        <label class="action-card">
+          <strong>Batch Scan</strong>
+          <span>Select multiple ticket photos</span>
+          <input id="batchInput" type="file" accept="image/*" multiple hidden />
+        </label>
+        <button id="clearQueueBtn" class="action-card button-card" type="button">
+          <strong>Clear Queue</strong>
+          <span>Remove pending scans</span>
+        </button>
+      </div>
+
+      <div id="queuePanel" class="card hidden">
+        <div class="section-head compact">
+          <h3>Batch Queue</h3>
+          <button id="processQueueBtn" class="primary">Process All</button>
+        </div>
+        <div id="queueList" class="queue-list"></div>
+      </div>
+
+      <div id="editorCard" class="card hidden">
+        <div class="section-head compact">
+          <div>
+            <h3>Review Ticket</h3>
+            <p id="editorProgress"></p>
+          </div>
+          <span id="ocrBadge" class="pill">Ready</span>
+        </div>
+
+        <div class="editor-grid">
+          <div>
+            <img id="ticketPreview" class="ticket-preview" alt="Ticket preview" />
+            <label class="field">
+              <span>Raw extracted text</span>
+              <textarea id="rawText" rows="10" placeholder="OCR text appears here. You can also paste ticket text manually."></textarea>
+            </label>
+            <button id="parseTextBtn" class="secondary full">Parse Text Again</button>
+          </div>
+
+          <form id="ticketForm">
+            <div class="form-grid two">
+              <label class="field">
+                <span>Order name</span>
+                <input id="orderName" placeholder="Customer or tab name" />
+              </label>
+              <label class="field">
+                <span>Table number</span>
+                <input id="tableNumber" placeholder="e.g. 12, Bar 3" />
+              </label>
+              <label class="field">
+                <span>Ticket number</span>
+                <input id="ticketNumber" />
+              </label>
+              <label class="field">
+                <span>Order date/time</span>
+                <input id="orderDate" type="datetime-local" />
+              </label>
+              <label class="field">
+                <span>Server</span>
+                <input id="serverName" />
+              </label>
+              <label class="field">
+                <span>Order type</span>
+                <select id="orderType">
+                  <option>Dine In</option>
+                  <option>Takeout</option>
+                  <option>Delivery</option>
+                  <option>Complimentary</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Total</span>
+                <input id="ticketTotal" type="number" min="0" step="0.01" />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select id="ticketStatus">
+                  <option>Completed</option>
+                  <option>Open</option>
+                  <option>Voided</option>
+                  <option>Refunded</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="section-head compact items-head">
+              <h3>Order Items</h3>
+              <button id="addItemBtn" class="secondary" type="button">Add Item</button>
+            </div>
+            <div id="itemsEditor" class="items-editor"></div>
+
+            <div class="form-actions">
+              <button id="skipTicketBtn" class="secondary" type="button">Skip</button>
+              <button class="primary" type="submit">Save Ticket</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="emptyScan" class="empty-state card">
+        <h3>Ready to scan</h3>
+        <p>Take a photo for a single scan, or choose several ticket images for batch scanning.</p>
+      </div>
+    </section>
+
+    <section id="dashboard" class="view">
+      <div class="section-head">
+        <div><h2>Dashboard</h2><p>Daily and weekly ticket analysis.</p></div>
+        <select id="dashboardRange">
+          <option value="today">Today</option>
+          <option value="7">Last 7 Days</option>
+          <option value="30">Last 30 Days</option>
+          <option value="all">All Time</option>
+        </select>
+      </div>
+      <div class="metric-grid">
+        <article class="metric card"><span>Tickets</span><strong id="metricTickets">0</strong></article>
+        <article class="metric card"><span>Items Sold</span><strong id="metricItems">0</strong></article>
+        <article class="metric card"><span>Sales</span><strong id="metricSales">$0.00</strong></article>
+        <article class="metric card"><span>Avg. Ticket</span><strong id="metricAverage">$0.00</strong></article>
+      </div>
+      <div class="dashboard-grid">
+        <article class="card"><h3>Top Items</h3><div id="topItems" class="rank-list"></div></article>
+        <article class="card"><h3>Orders by Hour</h3><div id="hourlyChart" class="bar-chart"></div></article>
+        <article class="card"><h3>Orders by Table</h3><div id="tableBreakdown" class="rank-list"></div></article>
+        <article class="card"><h3>Recent Tickets</h3><div id="recentTickets" class="recent-list"></div></article>
+      </div>
+    </section>
+
+    <section id="tickets" class="view">
+      <div class="section-head">
+        <div><h2>Tickets</h2><p>Search and review saved orders.</p></div>
+        <input id="ticketSearch" type="search" placeholder="Search name, table, ticket, server, item..." />
+      </div>
+      <div id="ticketsList" class="ticket-list"></div>
+    </section>
+
+    <section id="menu" class="view">
+      <div class="section-head"><div><h2>Menu Setup</h2><p>Add standard menu names and abbreviations to improve extraction.</p></div></div>
+      <form id="menuForm" class="card inline-form">
+        <input id="menuName" placeholder="Menu item name" required />
+        <input id="menuAliases" placeholder="Aliases, comma separated" />
+        <input id="menuPrice" type="number" min="0" step="0.01" placeholder="Price" />
+        <button class="primary" type="submit">Add Item</button>
+      </form>
+      <div id="menuList" class="menu-list"></div>
+    </section>
+  </main>
+
+  <template id="itemTemplate">
+    <div class="item-row">
+      <input class="item-qty" type="number" min="1" value="1" aria-label="Quantity" />
+      <input class="item-name" placeholder="Item name" aria-label="Item name" />
+      <input class="item-mod" placeholder="Modification" aria-label="Modification" />
+      <input class="item-price" type="number" min="0" step="0.01" placeholder="Price" aria-label="Price" />
+      <button class="danger remove-item" type="button" aria-label="Remove item">×</button>
+    </div>
+  </template>
+
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
